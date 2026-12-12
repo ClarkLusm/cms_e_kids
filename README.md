@@ -1,8 +1,8 @@
 # cms_e_kids — Trang quản trị (back-office) của E-Kids
 
-> **Trạng thái (2026-12-12):** repo mới clone, **chưa có commit và chưa có code**. File này là đặc tả để người/agent bắt đầu làm.
+> **Trạng thái (2026-12-12):** đã khởi tạo khung nền tảng **Vite + React + TypeScript (`pnpm`)**: cấu hình `VITE_API_BASE_URL`, lớp gọi API, màn đăng nhập theo đặc tả `/api/admin/auth/*` và khung CRUD tự viết tạm thời cho 4 tài nguyên (lớp, chủ đề, bài học, nhân vật).
 > Mục ghi **"đã chốt"** là quyết định của owner. Mục ghi **"đề xuất"** là chưa được owner chốt; gặp chỗ cần chọn mà chưa có quyết định thì dừng và hỏi, không tự đoán.
-> Phần "đã có" ở dưới chỉ nói về **API** (`api_e_kids`). Chưa có gì của CMS trong repo này.
+> Phần "đã có" ở bảng module bên dưới nói về **API** (`api_e_kids`); `/api/admin/auth/*` phía API chưa triển khai (`N-02`).
 
 ## 1. Repo này làm gì
 
@@ -19,8 +19,8 @@ Bé và phụ huynh không bao giờ chạm vào CMS.
 CMS **không có cơ sở dữ liệu riêng** và **không nói chuyện trực tiếp với app**. Mọi thứ đi qua API:
 
 ```
-cms_e_kids (web, React)  ──HTTP──▶  api_e_kids (NestJS + Prisma)  ──▶  PostgreSQL
-                                            ▲                    └──▶  Supabase Auth (tài khoản phụ huynh)
+cms_e_kids (web, React)  ──HTTP──▶  api_e_kids (NestJS + Prisma)  ──▶  PostgreSQL (VPS)
+                                            ▲
                                 app Flutter e_kids kéo dữ liệu qua /api/sync/pull
 ```
 
@@ -51,7 +51,7 @@ Mọi giá trị trong bản build web là **công khai**. Không đặt khóa b
 2. **Dữ liệu trẻ em: tối thiểu và chỉ xem tổng hợp.** Đây là điều owner đã chốt: phần "Dữ liệu" chỉ có **số liệu tổng hợp**. CMS không có màn xem tiến độ, điểm rank, lịch sử học của từng bé, và không sửa những thứ đó.
 3. **Ẩn thay vì xóa cứng** nội dung (`isActive`/`deletedAt`), để app không mất tham chiếu tiến độ đã lưu.
 4. **Mọi lệnh ghi đều có nhật ký** (ai, lúc nào, sửa gì).
-5. **Không đặt khóa bí mật trong CMS.** Chỉ dùng khóa công khai (Supabase anon key).
+5. **Không đặt khóa bí mật trong CMS.** Bản build web là công khai.
 6. **Không xử lý tiền trong CMS.** CMS chỉ xem và đối soát đơn hàng; không nhập số thẻ, không gọi cổng thanh toán.
 7. **Module phải thêm được mà không sửa lõi.** Phân quyền và khung CRUD làm sao để thêm một module mới chỉ là đăng ký thêm quyền và màn hình (xem mục 5).
 
@@ -97,7 +97,7 @@ Trạng thái dữ liệu hiện tại quyết định module này làm được
 
 | Chức năng | Hiện trạng | Cần gì |
 |---|---|---|
-| **Tài khoản phụ huynh** | Tài khoản nằm ở **Supabase Auth**, không nằm trong cơ sở dữ liệu của API. API chỉ lưu `parentUserId` (id người dùng Supabase) ở `parent_child_links` và `parent_scan_jobs` | Endpoint admin của **API** gọi Supabase bằng khóa server để liệt kê/tìm tài khoản. CMS không bao giờ giữ khóa đó. Email hiển thị **che bớt** |
+| **Tài khoản phụ huynh** | Đang nằm ở **Supabase Auth**; đã chốt chuyển sang bảng `accounts` của API (nhóm `AUTH`). API hiện chỉ lưu `parentUserId` ở `parent_child_links` và `parent_scan_jobs` | Endpoint admin liệt kê/tìm tài khoản, làm sau `AUTH-01` và `AUTH-04`. Email hiển thị **che bớt**, không bao giờ trả bản băm mật khẩu hay token |
 | **Hồ sơ bé** | Bảng `parent_child_links` có `childId`, `avatarId`, `classId`, `linkedAt`. Có chú thích "tên bé không lưu trên server (giảm dữ liệu)" | CMS chỉ hiện những trường đó. **Cần rà** bảng `child_profiles` vì có cột `name`; xác nhận app có đồng bộ tên lên server không, và nếu có thì CMS **không hiển thị** |
 | **Đơn hàng / gói trả phí** | **Chưa có gì** trong API và app (không có model, không có cổng thanh toán) | **Đã chốt (2026-12-12):** không thanh toán trong app, mua gói trên website của dự án. Còn thiếu: mô hình gói, cổng thanh toán của website, cách làm cho iOS (xem `REL-06` trong `TASKS.md`), rồi thiết kế bảng đơn hàng. Đến lúc đó CMS mới làm màn xem/đối soát |
 | **Hỗ trợ** (khóa/mở tài khoản, xóa dữ liệu theo yêu cầu phụ huynh) | Chưa có | Thiết kế riêng, có lý do và nhật ký, cần người am hiểu pháp lý xem trước |
@@ -153,34 +153,52 @@ Swagger của API cho danh sách đầy đủ (chạy API rồi mở trang tài 
 ## 8. Xác thực (việc quan trọng nhất trước khi mở ra Internet)
 
 - **Hiện trạng:** `api_e_kids` **chưa có guard admin và chưa có giới hạn tần suất**. Các endpoint ghi nội dung (`/lessons`, `/quizzes`, `/topics`, `/paths`, `/classes`, `/tables`, `/media`, …) **không yêu cầu đăng nhập**. `/tables` còn đọc/ghi được cả bảng dữ liệu của bé (`child_profiles`, `word_mastery`, …). Phải chặn trước khi đưa máy chủ lên Internet.
-- **Đề xuất (task `N-02`, owner đã chốt "phân quyền làm sao để scale được"; còn chờ chốt cách đăng nhập):**
-  - Đăng nhập bằng Supabase (cùng nhà cung cấp danh tính với app), CMS gửi `Authorization: Bearer <token>` cho mọi lệnh.
-  - Server kiểm tra token rồi tra **bảng người dùng quản trị + vai trò + quyền** (mục 5), không dùng danh sách email cứng.
+- **Đã chốt (2026-12-12): tự viết đăng nhập trong API, không dùng Supabase.** Đặc tả: `e_kids/docs/auth/01_own_auth.md`. Phần dưới là đề xuất chi tiết cho `N-02`:
+  - CMS đăng nhập qua `/api/admin/auth/*`; tài khoản admin **tách riêng** với tài khoản phụ huynh. Access token ngắn hạn gửi bằng `Authorization: Bearer`; refresh token trong cookie `HttpOnly; Secure`, không lưu `localStorage`.
+  - Đăng xuất (đề xuất cho `N-02`): `/api/admin/auth/logout` xác thực bằng cookie refresh token và thu hồi được cookie/chuỗi refresh token ngay cả khi access token đã hết hạn.
+  - Server kiểm tra token rồi tra **bảng người dùng quản trị + vai trò + quyền** (mục 5), không dùng danh sách email cứng. Tài khoản chủ sở hữu đầu tiên tạo bằng script chạy trên server.
   - Đọc nội dung công khai chỉ-đọc có thể giữ cho app; mọi lệnh **ghi** và mọi endpoint `/admin/...` cần guard và quyền.
   - Giới hạn tần suất, và khóa đăng nhập sau nhiều lần sai.
 - **Không dùng một khóa tĩnh nhúng trong CMS**: ai mở CMS cũng lấy được khóa đó.
-- Chỉ dùng **anon key** của Supabase trong CMS. **Không bao giờ** đưa `service_role` hay `SUPABASE_JWT_SECRET` vào CMS. Việc cần quyền cao với Supabase (liệt kê tài khoản phụ huynh) làm **ở API**.
+- CMS không giữ khóa nào. Khóa ký token và chuỗi kết nối database chỉ nằm trên server.
 
-## 9. Cấu hình và chạy (đề xuất, điền tiếp khi khởi tạo dự án)
+## 9. Cấu hình và chạy
 
-Biến môi trường CMS (Vite chỉ đưa vào bản build các biến bắt đầu bằng `VITE_`, và chúng **công khai**, nên chỉ để giá trị công khai):
+Biến môi trường CMS (Vite chỉ đưa vào bản build các biến bắt đầu bằng `VITE_`, và chúng **công khai**, nên chỉ để giá trị công khai; sao chép từ `.env.example` sang `.env` và **không commit `.env`**):
 
 ```bash
-VITE_API_BASE_URL=http://127.0.0.1:3000/api
-VITE_SUPABASE_URL=...
-VITE_SUPABASE_ANON_KEY=...
+VITE_API_BASE_URL=http://localhost:3000/api
 ```
 
-Chạy API để CMS gọi (trong repo `api_e_kids`, cần PostgreSQL và `.env`):
+> Lưu ý: môi trường dev dùng cùng host `localhost` (không trộn `127.0.0.1`) để trình duyệt gửi cookie đăng nhập. Bản build production **bắt buộc** khai báo `VITE_API_BASE_URL` và dùng `https://` khi trỏ ngoài máy cục bộ.
+
+Chạy CMS (trong repo `cms_e_kids`, dùng `pnpm`):
 
 ```bash
 pnpm install
-pnpm run prisma:generate
-pnpm run db:push
-pnpm run start:dev
+pnpm run dev
+pnpm run typecheck
+pnpm run lint
+pnpm test
+VITE_API_BASE_URL=http://localhost:3000/api pnpm run build
 ```
 
-Lệnh chạy CMS (`install`, `dev`, `build`, `lint`, `test`) sẽ ghi vào đây khi khởi tạo dự án. Không commit `.env`. API cần cho phép CMS gọi (CORS) từ địa chỉ của CMS.
+Trên Windows PowerShell (khi build production):
+
+```powershell
+$env:VITE_API_BASE_URL='http://localhost:3000/api'; pnpm run build
+```
+
+Chạy API để CMS gọi (trong repo `api_e_kids`, dùng `npm`, cần PostgreSQL và `.env`):
+
+```bash
+npm ci
+npm run prisma:generate
+npm run db:push
+npm run start:dev
+```
+
+Không commit `.env`. API cần cho phép CMS gọi (CORS với `origin` cụ thể và `credentials: true`) từ địa chỉ của CMS.
 
 ## 10. Quy tắc nội dung và dữ liệu (vì người dùng cuối là trẻ em)
 
