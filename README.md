@@ -1,0 +1,224 @@
+# cms_e_kids — Trang quản trị (back-office) của E-Kids
+
+> **Trạng thái (2026-12-12):** repo mới clone, **chưa có commit và chưa có code**. File này là đặc tả để người/agent bắt đầu làm.
+> Mục ghi **"đã chốt"** là quyết định của owner. Mục ghi **"đề xuất"** là chưa được owner chốt; gặp chỗ cần chọn mà chưa có quyết định thì dừng và hỏi, không tự đoán.
+> Phần "đã có" ở dưới chỉ nói về **API** (`api_e_kids`). Chưa có gì của CMS trong repo này.
+
+## 1. Repo này làm gì
+
+`cms_e_kids` là **trang quản trị web** để đội ngũ E-Kids quản lý toàn bộ phía vận hành của app học tiếng Anh E-Kids (Flutter, lớp 1–5, offline-first):
+
+- **Học liệu:** nhân vật, tập truyện, boss, lớp, lộ trình, chủ đề, bài học, từ vựng, quiz, hình ảnh/âm thanh.
+- **Vận hành:** bot thi đấu, cấu hình, thông báo, tình trạng hệ thống.
+- **Khách hàng:** tài khoản phụ huynh, hồ sơ bé, đơn hàng/gói trả phí.
+- **Dữ liệu:** **số liệu tổng hợp** về việc dùng app (không xem dữ liệu học của từng bé).
+- **Hệ thống:** người dùng quản trị, vai trò/quyền, nhật ký thao tác.
+
+Bé và phụ huynh không bao giờ chạm vào CMS.
+
+CMS **không có cơ sở dữ liệu riêng** và **không nói chuyện trực tiếp với app**. Mọi thứ đi qua API:
+
+```
+cms_e_kids (web, React)  ──HTTP──▶  api_e_kids (NestJS + Prisma)  ──▶  PostgreSQL
+                                            ▲                    └──▶  Supabase Auth (tài khoản phụ huynh)
+                                app Flutter e_kids kéo dữ liệu qua /api/sync/pull
+```
+
+Ba repo anh em, để cạnh nhau cùng cấp thư mục:
+
+| Repo | Vai trò |
+|---|---|
+| `e_kids` | App Flutter cho bé và phụ huynh. Chứa toàn bộ tài liệu thiết kế/kế hoạch (`docs/`) |
+| `api_e_kids` | Backend NestJS + Prisma + PostgreSQL. CMS và app đều gọi API này |
+| `cms_e_kids` | **Repo này**: giao diện quản trị |
+
+## 2. Công nghệ
+
+| Mục | Quyết định |
+|---|---|
+| Nền tảng | **Web** (đã chốt). Không làm app di động |
+| Khung | **React + TypeScript + Vite** (đã chốt) |
+| Trình quản lý gói | `pnpm` (đề xuất, cùng với `api_e_kids`) |
+| Khung admin/bảng/form | Đề xuất dùng một khung có sẵn (Refine hoặc React-Admin) để khỏi tự viết CRUD, phân trang, lọc, phân quyền ở giao diện. Chưa chốt, chọn khi khởi tạo và ghi lý do vào README |
+| Ngôn ngữ giao diện | **Tiếng Việt**. Nhãn trường có thể giữ tên tiếng Anh của API |
+| Host | Bản build là file tĩnh nên host ở đâu cũng được (chưa chọn) |
+
+Mọi giá trị trong bản build web là **công khai**. Không đặt khóa bí mật nào trong CMS (xem mục 8).
+
+## 3. Nguyên tắc
+
+1. **Server mới là nơi chặn quyền.** CMS ẩn/hiện nút theo quyền cho dễ dùng, nhưng mọi lệnh đều phải được API kiểm tra lại. Không tin giao diện.
+2. **Dữ liệu trẻ em: tối thiểu và chỉ xem tổng hợp.** Đây là điều owner đã chốt: phần "Dữ liệu" chỉ có **số liệu tổng hợp**. CMS không có màn xem tiến độ, điểm rank, lịch sử học của từng bé, và không sửa những thứ đó.
+3. **Ẩn thay vì xóa cứng** nội dung (`isActive`/`deletedAt`), để app không mất tham chiếu tiến độ đã lưu.
+4. **Mọi lệnh ghi đều có nhật ký** (ai, lúc nào, sửa gì).
+5. **Không đặt khóa bí mật trong CMS.** Chỉ dùng khóa công khai (Supabase anon key).
+6. **Không xử lý tiền trong CMS.** CMS chỉ xem và đối soát đơn hàng; không nhập số thẻ, không gọi cổng thanh toán.
+7. **Module phải thêm được mà không sửa lõi.** Phân quyền và khung CRUD làm sao để thêm một module mới chỉ là đăng ký thêm quyền và màn hình (xem mục 5).
+
+## 4. Bản đồ module
+
+Mã task nằm ở `e_kids/docs/tasks/TASKS.md`. Cột "API" là hiện trạng thật của `api_e_kids` ngày 2026-12-12.
+
+### 4.1 Hệ thống (làm trước, mọi module dựa vào)
+| Chức năng | API | Ghi chú |
+|---|---|---|
+| Đăng nhập admin | Chưa có guard admin | Mục 8 |
+| Người dùng quản trị, vai trò, quyền | Chưa có | Mục 5 |
+| Nhật ký thao tác (xem, lọc) | Chưa có | Mục 6 |
+| Khung CRUD chung | — | Danh sách có tìm/lọc/phân trang; form tạo/sửa; hiển thị lỗi 400 (kèm danh sách lỗi) và 409 (còn nơi đang dùng); ẩn thay vì xóa; cho chèn khối riêng vào form (xem trước, kiểm tra) |
+| Trường JSON có kiểm tra | — | Nhiều nội dung lưu dạng JSON (`contentJson`). Có nút "Kiểm tra" gọi API trước khi lưu |
+
+### 4.2 Học liệu
+| Chức năng | API | Task |
+|---|---|---|
+| **Nhân vật, tập truyện, boss** | `/api/characters`, `/api/story-episodes`, `/api/bosses`, có `POST …/validate`, tự tăng `version`, không cho xóa khi còn tập dùng (409) | `C-07` |
+| **Lớp, lộ trình, chủ đề, bài học, quiz** | `/api/classes`, `/api/paths`, `/api/topics`, `/api/lessons`, `/api/quizzes` | `N-01`, `N-02`, `N-04` |
+| **Từ vựng, quan hệ chủ đề–lộ trình** | Bảng `vocabulary_items`, `path_topics` (hiện chỉ qua `/tables`; cần endpoint riêng có kiểm tra) | `N-01` |
+| **Hình ảnh, âm thanh** | `POST /api/media/upload` (đẩy lên Cloudinary, lưu metadata vào bảng `media`), `/api/media` | `ART-W4` |
+| **Bộ từ, cảnh `find_object`, chant `rhythm`** | Chưa có | phần còn lại của `C-07` |
+
+Ghi chú:
+- `N-01` (chưa làm): các bảng nội dung cần `version`, `updatedAt`, `deletedAt`; mỗi lần lưu từ CMS tăng `version`. CMS hiển thị và tôn trọng các trường này.
+- Script nạp nội dung có sẵn: `api_e_kids/scripts/import-story-assets.mjs`, `api_e_kids/scripts/import-kid-vocabulary.mjs` (+ `resources/kid_vocabulary.json`). CMS có thể thêm nhập từ file sau.
+- `TASKS.md` mục C-07 ghi CMS (Expo) đã có 3 mục menu Nhân vật/Tập truyện/Boss, làm ở một bản làm việc **chưa commit**. Clone này rỗng và CMS nay chuyển sang Vite + React, nên **làm lại theo mô tả**, dùng bản cũ chỉ để tham khảo bố cục nếu tìm lại được.
+
+### 4.3 Vận hành
+| Chức năng | API | Task |
+|---|---|---|
+| **Bot thi đấu 1v1** | `/api/versus/bots` (đề xuất, chưa có) | `V-05-CMS` (sau `V-05`, `N-02`) |
+| Cấu hình thi đấu (khoảng ghép, thời gian chờ, giới hạn bot mỗi ngày) | Chưa có | `V-05` |
+| Thông báo/cờ tính năng/bảo trì | Chưa có, chưa có task | Chưa nằm trong phạm vi, cần owner chốt trước |
+| Tình trạng hệ thống (API sống, hàng đợi quét ảnh, lỗi) | Chưa có | Chưa có task |
+
+Bot: admin tạo/sửa/tắt bot (biệt danh, avatar, độ khó dễ/trung bình/khó, điểm rank ban đầu, lớp áp dụng, bật/tắt). Bot trông như một bé bình thường; điểm bot tự đổi sau mỗi trận do server. CMS **chỉ sửa điểm ban đầu**. Cần danh sách đủ dài (đề nghị vài chục) trước khi bật thi đấu. Chi tiết: `e_kids/docs/versus/02_ranked_matchmaking.md` mục 6.
+
+### 4.4 Khách hàng
+Trạng thái dữ liệu hiện tại quyết định module này làm được đến đâu:
+
+| Chức năng | Hiện trạng | Cần gì |
+|---|---|---|
+| **Tài khoản phụ huynh** | Tài khoản nằm ở **Supabase Auth**, không nằm trong cơ sở dữ liệu của API. API chỉ lưu `parentUserId` (id người dùng Supabase) ở `parent_child_links` và `parent_scan_jobs` | Endpoint admin của **API** gọi Supabase bằng khóa server để liệt kê/tìm tài khoản. CMS không bao giờ giữ khóa đó. Email hiển thị **che bớt** |
+| **Hồ sơ bé** | Bảng `parent_child_links` có `childId`, `avatarId`, `classId`, `linkedAt`. Có chú thích "tên bé không lưu trên server (giảm dữ liệu)" | CMS chỉ hiện những trường đó. **Cần rà** bảng `child_profiles` vì có cột `name`; xác nhận app có đồng bộ tên lên server không, và nếu có thì CMS **không hiển thị** |
+| **Đơn hàng / gói trả phí** | **Chưa có gì** trong API và app (không có model, không có cổng thanh toán) | **Đã chốt (2026-12-12):** không thanh toán trong app, mua gói trên website của dự án. Còn thiếu: mô hình gói, cổng thanh toán của website, cách làm cho iOS (xem `REL-06` trong `TASKS.md`), rồi thiết kế bảng đơn hàng. Đến lúc đó CMS mới làm màn xem/đối soát |
+| **Hỗ trợ** (khóa/mở tài khoản, xóa dữ liệu theo yêu cầu phụ huynh) | Chưa có | Thiết kế riêng, có lý do và nhật ký, cần người am hiểu pháp lý xem trước |
+
+Quy tắc: chỉ xem là mặc định; mọi lần xem thông tin đầy đủ (không che) được ghi vào nhật ký. Dữ liệu cá nhân ở Việt Nam, nhất là của trẻ em, bị quản lý chặt (Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, hiệu lực từ 01/01/2026, thay Nghị định 13/2023/NĐ-CP), nên **cần người am hiểu pháp lý xem lại trước khi mở module này** cho người dùng thật.
+
+### 4.5 Dữ liệu (số liệu tổng hợp)
+**Đã chốt:** chỉ số liệu tổng hợp, không xem từng bé.
+
+- Ví dụ chỉ số (đề xuất): số tài khoản phụ huynh, số hồ sơ bé, số bé hoạt động mỗi ngày/tuần, số bài/quiz hoàn thành, bài hay từ có tỷ lệ sai cao (để biên tập lại nội dung), số trận thi đấu, tỷ lệ trận có bot.
+- Tính **ở server** từ các bảng như `lesson_progress`, `quiz_attempts`, `word_mastery`, `xp_events`; API chỉ trả số tổng hợp, không trả từng dòng của bé.
+- Đề xuất: không hiển thị nhóm quá nhỏ (ví dụ dưới 5 bé) để không suy ra được từng bé.
+- Xuất file chỉ cho số tổng hợp.
+- Cần một nhóm endpoint thống kê riêng (chưa có, chưa có task).
+
+### 4.6 Chưa nằm trong phạm vi
+- Danh mục thế giới/địa điểm/nhiệm vụ/asset có phiên bản (`A-16` trong `adventure_world_roadmap.md`, ưu tiên P3, cần owner duyệt).
+- Chỉnh tiến độ học hay điểm rank của một bé cụ thể.
+
+## 5. Phân quyền (đề xuất — owner yêu cầu thiết kế để scale được)
+
+Nguyên tắc: **gắn quyền vào hành động, không gắn vào vai trò cố định trong code.** Nhờ vậy thêm module hay vai trò mới không phải sửa guard.
+
+- Mỗi hành động có một mã quyền dạng `tài-nguyên:hành-động`, ví dụ `lessons:write`, `story:validate`, `bots:write`, `customers:read`, `customers:read_unmasked`, `stats:read`, `audit:read`, `admins:manage`.
+- **Vai trò** là một tập quyền, tạo và sửa được trong CMS (không cứng trong code). Gợi ý vai trò mẫu: Chủ sở hữu (mọi quyền), Biên tập nội dung (học liệu), Vận hành (bot, cấu hình), Hỗ trợ khách hàng (xem khách hàng, xem không che nhưng có nhật ký), Chỉ xem (số liệu).
+- Lưu ở cơ sở dữ liệu của API: người dùng quản trị, vai trò, quan hệ vai trò–quyền, quan hệ người dùng–vai trò. **Không** dùng danh sách email trong biến môi trường làm nguồn phân quyền (chỉ dùng được cho tài khoản chủ sở hữu đầu tiên lúc khởi tạo).
+- API: một `AdminAuthGuard` xác thực token, rồi một decorator khai báo quyền cho từng endpoint (ví dụ `@RequirePermission('bots:write')`). Thêm module mới = khai báo thêm quyền ở endpoint mới.
+- CMS: nhận danh sách quyền của người đăng nhập từ API, ẩn/hiện menu và nút theo quyền. Server vẫn kiểm tra lại.
+- Quyền nhạy cảm (`customers:read_unmasked`, `admins:manage`) chỉ gán cho rất ít vai trò và luôn ghi nhật ký.
+
+## 6. Nhật ký thao tác (đề xuất)
+
+- Mỗi lệnh ghi và mỗi lần xem dữ liệu cá nhân không che ghi một dòng: `adminId`, thời điểm, hành động, loại và id đối tượng, trước/sau (hoặc tóm tắt thay đổi), kết quả.
+- Không sửa, không xóa được từ CMS. Chỉ có quyền `audit:read` để xem và lọc.
+- Do **API** ghi (không do CMS tự báo), để không giả mạo được.
+- Không ghi mật khẩu, token, nội dung ảnh quét.
+
+## 7. API liên quan (`api_e_kids`, tiền tố `/api`)
+
+| Nhóm | Endpoint | Ghi chú |
+|---|---|---|
+| Nội dung học | `/classes`, `/paths`, `/topics`, `/lessons`, `/quizzes` — `GET`, `GET :id`, `POST`, `PATCH :id`, `DELETE :id` | Đã có |
+| Truyện | `/characters`, `/story-episodes`, `/bosses` — CRUD như trên + `POST …/validate` | Đã có |
+| Media | `/media` (CRUD metadata), `POST /media/upload` (multipart) | Đã có |
+| Bảng chung | `/tables`, `/tables/:table`, `/tables/:table/:id` — CRUD chung cho **28 bảng trong danh sách cho phép** (`api_e_kids/src/database/schema.ts`) | Cửa dùng cho đồng bộ/công cụ. **CMS không dùng**: ghi vào đây không qua kiểm tra nội dung và hiện không có đăng nhập |
+| Đồng bộ | `POST /sync/pull` | App dùng |
+| Phụ huynh | `parent-auth`, `parent-children`, `parent-scan` | Có `ParentAuthGuard`, dành cho app phụ huynh. **Không dùng cho CMS** |
+| Thi đấu (app) | `/versus/challenges` | Dành cho app |
+| **Quản trị** | `/admin/...` (đề xuất): người dùng quản trị, vai trò, nhật ký, khách hàng, thống kê, bot | **Chưa có.** Mọi lệnh sau guard có quyền và nhật ký. Đây là nhóm endpoint CMS dùng cho việc mới |
+
+Swagger của API cho danh sách đầy đủ (chạy API rồi mở trang tài liệu).
+
+## 8. Xác thực (việc quan trọng nhất trước khi mở ra Internet)
+
+- **Hiện trạng:** `api_e_kids` **chưa có guard admin và chưa có giới hạn tần suất**. Các endpoint ghi nội dung (`/lessons`, `/quizzes`, `/topics`, `/paths`, `/classes`, `/tables`, `/media`, …) **không yêu cầu đăng nhập**. `/tables` còn đọc/ghi được cả bảng dữ liệu của bé (`child_profiles`, `word_mastery`, …). Phải chặn trước khi đưa máy chủ lên Internet.
+- **Đề xuất (task `N-02`, owner đã chốt "phân quyền làm sao để scale được"; còn chờ chốt cách đăng nhập):**
+  - Đăng nhập bằng Supabase (cùng nhà cung cấp danh tính với app), CMS gửi `Authorization: Bearer <token>` cho mọi lệnh.
+  - Server kiểm tra token rồi tra **bảng người dùng quản trị + vai trò + quyền** (mục 5), không dùng danh sách email cứng.
+  - Đọc nội dung công khai chỉ-đọc có thể giữ cho app; mọi lệnh **ghi** và mọi endpoint `/admin/...` cần guard và quyền.
+  - Giới hạn tần suất, và khóa đăng nhập sau nhiều lần sai.
+- **Không dùng một khóa tĩnh nhúng trong CMS**: ai mở CMS cũng lấy được khóa đó.
+- Chỉ dùng **anon key** của Supabase trong CMS. **Không bao giờ** đưa `service_role` hay `SUPABASE_JWT_SECRET` vào CMS. Việc cần quyền cao với Supabase (liệt kê tài khoản phụ huynh) làm **ở API**.
+
+## 9. Cấu hình và chạy (đề xuất, điền tiếp khi khởi tạo dự án)
+
+Biến môi trường CMS (Vite chỉ đưa vào bản build các biến bắt đầu bằng `VITE_`, và chúng **công khai**, nên chỉ để giá trị công khai):
+
+```bash
+VITE_API_BASE_URL=http://127.0.0.1:3000/api
+VITE_SUPABASE_URL=...
+VITE_SUPABASE_ANON_KEY=...
+```
+
+Chạy API để CMS gọi (trong repo `api_e_kids`, cần PostgreSQL và `.env`):
+
+```bash
+pnpm install
+pnpm run prisma:generate
+pnpm run db:push
+pnpm run start:dev
+```
+
+Lệnh chạy CMS (`install`, `dev`, `build`, `lint`, `test`) sẽ ghi vào đây khi khởi tạo dự án. Không commit `.env`. API cần cho phép CMS gọi (CORS) từ địa chỉ của CMS.
+
+## 10. Quy tắc nội dung và dữ liệu (vì người dùng cuối là trẻ em)
+
+- Nội dung học bằng **tiếng Anh**, giải thích/giao diện bằng **tiếng Việt**.
+- Câu tiếng Anh ngắn, đúng, có nghĩa tiếng Việt; độ khó phù hợp lớp. **Người lớn đọc lại** trước khi bật cho bé.
+- Không thông tin đời thực của người hay trẻ em (tên thật, trường, tuổi, địa chỉ) trong biệt danh bot, lời thoại hay ví dụ.
+- Không nội dung gây sợ hoặc "thua/sai rồi" nặng nề; sai thì nhân vật phản ứng nhẹ nhàng (quy tắc chung của app).
+- Không đưa dữ liệu cá nhân vào nhật ký, log lỗi, ảnh chụp màn hình hay ví dụ trong tài liệu.
+
+## 11. Thứ tự làm và checklist
+
+**Giai đoạn 1 — Nền tảng và học liệu**
+- [ ] Khởi tạo Vite + React + TypeScript, chọn khung admin, thêm `.gitignore` (có `.env`), commit đầu tiên.
+- [ ] Owner chốt cách đăng nhập admin (`N-02`); API thêm `AdminAuthGuard`, bảng người dùng quản trị/vai trò/quyền, decorator quyền, nhật ký.
+- [ ] Đăng nhập + khung CRUD chung + trường JSON có kiểm tra + màn quản lý người dùng quản trị/vai trò.
+- [ ] Nhân vật, tập truyện, boss (xem trước/kiểm tra) — `C-07`.
+- [ ] Nội dung học: lớp, lộ trình, chủ đề, bài, từ vựng, quiz — sau `N-01`.
+- [ ] Tải media (Cloudinary) và gắn `mediaId`.
+
+**Giai đoạn 2 — Vận hành**
+- [ ] Quản lý bot thi đấu — `V-05-CMS` (sau `V-05` và `N-02`).
+- [ ] Cấu hình thi đấu; (nếu owner duyệt) thông báo, cờ tính năng, tình trạng hệ thống.
+
+**Giai đoạn 3 — Khách hàng và dữ liệu**
+- [ ] Rà `child_profiles.name`, chốt dữ liệu CMS được hiện về hồ sơ bé.
+- [ ] Owner chốt mô hình gói và cổng thanh toán của website (đã chốt: không thanh toán trong app), rồi mới thiết kế bảng đơn hàng.
+- [ ] Màn tài khoản phụ huynh/hồ sơ bé/đơn hàng (chỉ xem, che bớt, ghi nhật ký).
+- [ ] Thống kê tổng hợp (endpoint riêng, ngưỡng nhóm tối thiểu, xuất file tổng hợp).
+- [ ] Người am hiểu pháp lý xem lại trước khi mở cho người dùng thật.
+
+**Chung**
+- [ ] Cập nhật README này (lệnh chạy, cấu trúc thư mục, khung đã chọn) sau khi có code.
+
+## 12. Tài liệu tham chiếu (repo `e_kids`)
+
+- `CLAUDE.md` — quy tắc chung, ranh giới giữa các repo.
+- `docs/plan_v2.md` — bức tranh tổng thể; mục CMS: nhân vật, tập truyện, bộ từ.
+- `docs/tasks/TASKS.md` — `C-07`, nhóm `N` (đồng bộ nội dung), `V-05`/`V-05-CMS`.
+- `docs/characters/README.md` — cách thêm nhân vật và tập truyện.
+- `docs/versus/02_ranked_matchmaking.md` — thiết kế rank, ghép cặp, bot.
+- `api_e_kids/README.md` — chạy API, danh sách endpoint, Cloudinary.
