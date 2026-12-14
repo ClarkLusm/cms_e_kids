@@ -342,6 +342,11 @@ export function CmsEntityForm<T extends CmsRecord = CmsRecord>({
           placeholder={field.placeholder}
           helperText={field.helperText}
           externalError={errorMsg}
+          validationContextKey={
+            jsonIdSync?.jsonField === field.name
+              ? String(values[jsonIdSync.idField] ?? initialRecord?.id ?? '')
+              : undefined
+          }
           onValidate={
             field.supportsRemoteValidate
               ? async (parsedJson) => {

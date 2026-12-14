@@ -3,6 +3,7 @@ import type { CmsApiClient } from '../api/cmsApiClient';
 import { ApiErrorBanner } from '../components/ApiErrorBanner';
 
 type ValidationReport = Awaited<ReturnType<CmsApiClient['validate']>>;
+type ValidationDraft = { value: string; contextKey?: string };
 
 export interface JsonFieldInputProps {
   inputId?: string;
@@ -15,6 +16,7 @@ export interface JsonFieldInputProps {
   placeholder?: string;
   helperText?: string;
   externalError?: string;
+  validationContextKey?: string;
   onValidate?: (parsedValue: unknown) => Promise<ValidationReport>;
 }
 
@@ -36,13 +38,21 @@ export function JsonFieldInput({
   placeholder,
   helperText,
   externalError,
+  validationContextKey,
   onValidate,
 }: JsonFieldInputProps) {
   const generatedId = useId();
   const inputId = inputIdProp ?? generatedId;
   const [validating, setValidating] = useState(false);
-  const [validationResult, setValidationResult] = useState<ValidationReport | null>(null);
-  const [validateApiError, setValidateApiError] = useState<unknown>(null);
+  // Only show validation for the exact draft and reconciled identity that was checked.
+  const validationDraft = useMemo<ValidationDraft>(
+    () => ({ value, contextKey: validationContextKey }),
+    [value, validationContextKey],
+  );
+  const [report, setValidationResult] = useState<{ draft: ValidationDraft; result: ValidationReport } | null>(null);
+  const [failure, setValidateApiError] = useState<{ draft: ValidationDraft; error: unknown } | null>(null);
+  const validationResult = report?.draft === validationDraft ? report.result : null;
+  const validateApiError = failure?.draft === validationDraft ? failure.error : null;
   const [localActionError, setLocalActionError] = useState<string | null>(null);
 
   const syntaxCheck = useMemo(() => {
@@ -103,9 +113,9 @@ export function JsonFieldInput({
     setValidating(true);
     try {
       const report = await onValidate(syntaxCheck.parsed);
-      setValidationResult(report);
+      setValidationResult({ draft: validationDraft, result: report });
     } catch (err) {
-      setValidateApiError(err);
+      setValidateApiError({ draft: validationDraft, error: err });
     } finally {
       setValidating(false);
     }

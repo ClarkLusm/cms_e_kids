@@ -311,7 +311,7 @@ export function CmsShell({
 
             <section className="cms-card cms-workspace-content">
               <CmsEntityCrudScreen
-                key={activeResource.key}
+                key={JSON.stringify([displayAdmin?.id, activeResource.key])}
                 title={activeResource.label}
                 subtitle={activeResource.subtitle}
                 endpoint={activeResource.endpoint}
@@ -323,6 +323,7 @@ export function CmsShell({
                 jsonIdSync={activeResource.jsonIdSync}
                 saveRestoresHidden={activeResource.saveRestoresHidden}
                 validateEndpoint={activeResource.validateEndpoint}
+                renderFormExtras={activeResource.renderFormExtras}
                 getRecordLabel={activeResource.getRecordLabel}
                 canWrite={canUsePermission(activeResource.writePermission)}
                 canHide={canUsePermission(activeResource.hidePermission)}
