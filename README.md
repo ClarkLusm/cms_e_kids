@@ -210,6 +210,8 @@ Không commit `.env`. API cần cho phép CMS gọi (CORS với `origin` cụ th
 - Không nội dung gây sợ hoặc "thua/sai rồi" nặng nề; sai thì nhân vật phản ứng nhẹ nhàng (quy tắc chung của app).
 - Không đưa dữ liệu cá nhân vào nhật ký, log lỗi, ảnh chụp màn hình hay ví dụ trong tài liệu.
 
+**Thư viện media:** `media:read` cho danh sách và sao chép mã; `media:write` cho tải lên ảnh/âm thanh không rỗng. Chỉ dùng học liệu công khai được phép, không dùng ảnh, giọng nói hoặc dữ liệu cá nhân. CMS không xem trước URL bên ngoài hoặc dùng thông tin Cloudinary trực tiếp. CMS không tự gửi lại nếu kết quả POST chưa rõ; kiểm tra danh sách trước khi bấm lại. Chưa gắn mã vào học liệu, chưa thử Cloudinary thật và chưa triển khai với quyền N-02.
+
 ## 11. Thứ tự làm và checklist
 
 **Giai đoạn 1 — Nền tảng và học liệu**
@@ -219,7 +221,8 @@ Không commit `.env`. API cần cho phép CMS gọi (CORS với `origin` cụ th
 - [x] Nhân vật, tập truyện, boss (xem trước/kiểm tra) — giao diện C-07 đã có, đã kiểm thử với dữ liệu mẫu.
 - [ ] C-07 còn bộ từ, cảnh `find_object` và chant `rhythm`, chờ hợp đồng API.
 - [ ] Nội dung học: lớp, lộ trình, chủ đề, bài, từ vựng, quiz — sau `N-01`.
-- [ ] Tải media (Cloudinary) và gắn `mediaId`.
+- [x] Thư viện ảnh/âm thanh: danh sách, lọc, phân trang, tải lên học liệu công khai và sao chép mã do API cấp. Kiểm thử với API giả lập.
+- [ ] Gắn `mediaId` vào học liệu và xác minh quyền ở môi trường thật sau N-02.
 
 **Giai đoạn 2 — Vận hành**
 - [ ] Quản lý bot thi đấu — `V-05-CMS` (sau `V-05` và `N-02`).

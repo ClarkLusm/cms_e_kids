@@ -14,6 +14,7 @@ const renderStoryContentPreview = (kind: StoryPreviewKind) => (context: CmsFormE
   createElement(StoryContentPreview, { kind, value: context.values.dataJson });
 
 export interface CmsResourceDefinition<T extends CmsRecord = CmsRecord> {
+  kind?: 'crud';
   key: string;
   label: string;
   subtitle: string;
@@ -36,7 +37,15 @@ export interface CmsResourceDefinition<T extends CmsRecord = CmsRecord> {
  * Danh mục tài nguyên học liệu thật của `api_e_kids` với mã quyền `tài-nguyên:hành-động`,
  * khai báo `nullable` khớp `prisma/schema.prisma`, quy tắc đồng bộ `dataJson.id` và cơ chế ẩn/khôi phục chuẩn.
  */
-export const CMS_RESOURCES: readonly CmsResourceDefinition[] = [
+export type CmsResource = CmsResourceDefinition | {
+  kind: 'media';
+  key: 'media';
+  label: string;
+  readPermission: string;
+  writePermission: string;
+};
+
+export const CMS_RESOURCES: readonly CmsResource[] = [
   {
     key: 'classes',
     label: 'Lớp học',
@@ -273,6 +282,7 @@ export const CMS_RESOURCES: readonly CmsResourceDefinition[] = [
     { key: 'episodeNo', label: 'Tập số' },
   ]),
   storyResource('bosses', 'Boss', 'Mã boss', 'boss', []),
+  { kind: 'media', key: 'media', label: 'Thư viện media', readPermission: 'media:read', writePermission: 'media:write' },
 ];
 
 function storyResource(
