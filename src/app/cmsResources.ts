@@ -1,10 +1,17 @@
+import { createElement } from 'react';
 import type {
   CmsColumnConfig,
   CmsFieldConfig,
   CmsHideConfig,
+  CmsEntityCrudProps,
+  CmsFormExtrasContext,
   CmsJsonIdSyncRule,
   CmsRecord,
 } from '../crud/types';
+import { StoryContentPreview, type StoryPreviewKind } from './StoryContentPreview';
+
+const renderStoryContentPreview = (kind: StoryPreviewKind) => (context: CmsFormExtrasContext) =>
+  createElement(StoryContentPreview, { kind, value: context.values.dataJson });
 
 export interface CmsResourceDefinition<T extends CmsRecord = CmsRecord> {
   key: string;
@@ -18,6 +25,7 @@ export interface CmsResourceDefinition<T extends CmsRecord = CmsRecord> {
   jsonIdSync?: CmsJsonIdSyncRule;
   saveRestoresHidden?: boolean;
   validateEndpoint?: string;
+  renderFormExtras?: CmsEntityCrudProps<T>['renderFormExtras'];
   columns: CmsColumnConfig<T>[];
   fields: CmsFieldConfig[];
   searchFields: string[];
@@ -226,6 +234,7 @@ export const CMS_RESOURCES: readonly CmsResourceDefinition[] = [
     },
     saveRestoresHidden: true,
     validateEndpoint: '/characters/validate',
+    renderFormExtras: renderStoryContentPreview('character'),
     columns: [
       { key: 'id', label: 'Mã nhân vật' },
       { key: 'version', label: 'Phiên bản' },
@@ -259,4 +268,47 @@ export const CMS_RESOURCES: readonly CmsResourceDefinition[] = [
     searchFields: ['id'],
     getRecordLabel: (row) => String(row.id ?? ''),
   },
+  storyResource('story-episodes', 'Tập truyện', 'Mã tập truyện', 'episode', [
+    { key: 'characterId', label: 'Mã nhân vật' },
+    { key: 'episodeNo', label: 'Tập số' },
+  ]),
+  storyResource('bosses', 'Boss', 'Mã boss', 'boss', []),
 ];
+
+function storyResource(
+  key: 'story-episodes' | 'bosses',
+  label: string,
+  idLabel: string,
+  kind: 'episode' | 'boss',
+  extraColumns: CmsColumnConfig<CmsRecord>[],
+): CmsResourceDefinition {
+  const endpoint = `/${key}`;
+  return {
+    key,
+    label,
+    subtitle: kind === 'episode' ? 'Biên tập nội dung và các nhánh truyện' : 'Biên tập nhân vật thử thách và lời thoại',
+    endpoint,
+    readPermission: `${key}:read`,
+    writePermission: `${key}:write`,
+    hidePermission: `${key}:write`,
+    hideConfig: { mode: 'soft-delete', restoreMode: 'resave-dataJson' },
+    jsonIdSync: { jsonField: 'dataJson', idField: 'id', jsonIdKey: 'id' },
+    saveRestoresHidden: true,
+    validateEndpoint: `${endpoint}/validate`,
+    renderFormExtras: renderStoryContentPreview(kind),
+    columns: [{ key: 'id', label: idLabel }, ...extraColumns, { key: 'version', label: 'Phiên bản' }],
+    fields: [
+      { name: 'id', label: idLabel, type: 'text', required: true, nullable: false, readOnlyOnEdit: true },
+      {
+        name: 'dataJson',
+        label: kind === 'episode' ? 'Dữ liệu tập truyện (dataJson)' : 'Dữ liệu boss (dataJson)',
+        type: 'json',
+        required: true,
+        nullable: false,
+        supportsRemoteValidate: true,
+      },
+    ],
+    searchFields: kind === 'episode' ? ['id', 'characterId', 'episodeNo'] : ['id'],
+    getRecordLabel: (row) => String(row.id ?? ''),
+  };
+}

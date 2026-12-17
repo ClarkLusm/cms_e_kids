@@ -134,6 +134,27 @@ describe('CmsEntityCrudScreen', () => {
     vi.clearAllMocks();
   });
 
+  it('closes an unsaved form when write permission changes, without submitting it', async () => {
+    const api = createMockApiClient();
+    const user = userEvent.setup();
+    const panel = (canWrite: boolean) => <CmsEntityCrudScreen<ClassRecord>
+      title="Lớp học" endpoint="/classes" apiClient={api}
+      columns={classColumns} fields={classFields} canWrite={canWrite}
+    />;
+    const { rerender } = render(panel(true));
+    await user.click(await screen.findByRole('button', {name: 'Tạo mới'}));
+    fireEvent.change(screen.getByLabelText(/Mã lớp/), {target: {value: 'draft'}});
+    rerender(panel(false));
+    expect(await screen.findByText('Quyền chỉnh sửa đã thay đổi. Bản đang soạn chưa được lưu.')).toBeVisible();
+    expect(screen.queryByRole('button', {name: 'Lưu'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Tạo mới'})).not.toBeInTheDocument();
+    rerender(panel(true));
+    expect(screen.getByRole('button', {name: 'Tạo mới'})).toBeVisible();
+    expect(screen.queryByRole('button', {name: 'Lưu'})).not.toBeInTheDocument();
+    expect(api.create).not.toHaveBeenCalled();
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
   it('A1: /lessons không hỗ trợ soft-delete nên không hiện nút Ẩn và không gọi softDelete; /characters gọi softDelete và hiển thị lỗi 409 khi còn tập sử dụng', async () => {
     const user = userEvent.setup();
     const lessonSoftDelete = vi.fn();

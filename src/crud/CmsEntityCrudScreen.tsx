@@ -309,7 +309,12 @@ export function CmsEntityCrudScreen<T extends CmsRecord = CmsRecord>({
 
   const showActionsColumn = canWrite;
 
-  if (view.type === 'create' || view.type === 'edit') {
+  if (!canWrite && view.type !== 'list') {
+    setView({ type: 'list' });
+    setStatusMessage('Quyền chỉnh sửa đã thay đổi. Bản đang soạn chưa được lưu.');
+  }
+
+  if (canWrite && (view.type === 'create' || view.type === 'edit')) {
     const formTitle =
       view.type === 'create' ? `Tạo mới: ${title}` : `Chỉnh sửa: ${title}`;
 

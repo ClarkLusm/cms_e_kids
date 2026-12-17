@@ -1,6 +1,6 @@
 # cms_e_kids — Trang quản trị (back-office) của E-Kids
 
-> **Trạng thái (2026-12-12):** đã khởi tạo khung nền tảng **Vite + React + TypeScript (`pnpm`)**: cấu hình `VITE_API_BASE_URL`, lớp gọi API, màn đăng nhập theo đặc tả `/api/admin/auth/*` và khung CRUD tự viết tạm thời cho 4 tài nguyên (lớp, chủ đề, bài học, nhân vật).
+> **Trạng thái (2026-12-14):** đã khởi tạo khung nền tảng **Vite + React + TypeScript (`pnpm`)**: cấu hình `VITE_API_BASE_URL`, lớp gọi API, màn đăng nhập theo đặc tả `/api/admin/auth/*` và khung CRUD tự viết tạm thời cho 6 tài nguyên (lớp, chủ đề, bài học, nhân vật, tập truyện, boss).
 > Mục ghi **"đã chốt"** là quyết định của owner. Mục ghi **"đề xuất"** là chưa được owner chốt; gặp chỗ cần chọn mà chưa có quyết định thì dừng và hỏi, không tự đoán.
 > Phần "đã có" ở bảng module bên dưới nói về **API** (`api_e_kids`); `/api/admin/auth/*` phía API chưa triển khai (`N-02`).
 
@@ -80,7 +80,9 @@ Mã task nằm ở `e_kids/docs/tasks/TASKS.md`. Cột "API" là hiện trạng 
 Ghi chú:
 - `N-01` (chưa làm): các bảng nội dung cần `version`, `updatedAt`, `deletedAt`; mỗi lần lưu từ CMS tăng `version`. CMS hiển thị và tôn trọng các trường này.
 - Script nạp nội dung có sẵn: `api_e_kids/scripts/import-story-assets.mjs`, `api_e_kids/scripts/import-kid-vocabulary.mjs` (+ `resources/kid_vocabulary.json`). CMS có thể thêm nhập từ file sau.
-- `TASKS.md` mục C-07 ghi CMS (Expo) đã có 3 mục menu Nhân vật/Tập truyện/Boss, làm ở một bản làm việc **chưa commit**. Clone này rỗng và CMS nay chuyển sang Vite + React, nên **làm lại theo mô tả**, dùng bản cũ chỉ để tham khảo bố cục nếu tìm lại được.
+- CMS Vite + React có ba mục Nhân vật, Tập truyện và Boss. Mở **Xem trước** để đọc nội dung bản đang soạn mà không ghi dữ liệu. **Kiểm tra** dùng điểm cuối `/validate` tương ứng; báo cáo chỉ áp dụng cho đúng JSON và mã đã gửi. Tập truyện hiển thị cả các nhánh theo thứ tự từ bước đầu.
+- Lưu tập truyện và boss chuyển JSON qua API đã có; phiên bản và thông tin dẫn xuất do máy chủ quản lý. Sửa bản đã ẩn yêu cầu xác nhận trước khi lưu hiện lại. Khi API báo boss còn được tập truyện sử dụng, mục đó vẫn hiện và CMS hiển thị lỗi.
+- Quyền `story-episodes:read/write` và `bosses:read/write` là quy ước giao diện, phụ thuộc phân quyền thực ở N-02. QA dùng API giả lập, không kiểm chứng đăng nhập hoặc dữ liệu production.
 
 ### 4.3 Vận hành
 | Chức năng | API | Task |
@@ -214,7 +216,8 @@ Không commit `.env`. API cần cho phép CMS gọi (CORS với `origin` cụ th
 - [ ] Khởi tạo Vite + React + TypeScript, chọn khung admin, thêm `.gitignore` (có `.env`), commit đầu tiên.
 - [ ] Owner chốt cách đăng nhập admin (`N-02`); API thêm `AdminAuthGuard`, bảng người dùng quản trị/vai trò/quyền, decorator quyền, nhật ký.
 - [ ] Đăng nhập + khung CRUD chung + trường JSON có kiểm tra + màn quản lý người dùng quản trị/vai trò.
-- [ ] Nhân vật, tập truyện, boss (xem trước/kiểm tra) — `C-07`.
+- [x] Nhân vật, tập truyện, boss (xem trước/kiểm tra) — giao diện C-07 đã có, đã kiểm thử với dữ liệu mẫu.
+- [ ] C-07 còn bộ từ, cảnh `find_object` và chant `rhythm`, chờ hợp đồng API.
 - [ ] Nội dung học: lớp, lộ trình, chủ đề, bài, từ vựng, quiz — sau `N-01`.
 - [ ] Tải media (Cloudinary) và gắn `mediaId`.
 
