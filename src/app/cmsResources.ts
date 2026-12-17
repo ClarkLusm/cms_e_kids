@@ -43,6 +43,14 @@ export type CmsResource = CmsResourceDefinition | {
   label: string;
   readPermission: string;
   writePermission: string;
+} | {
+  kind: 'quiz';
+  key: 'quiz';
+  label: string;
+  readPermission: string;
+  writePermission: string;
+  reviewPermission: string;
+  publishPermission: string;
 };
 
 export const CMS_RESOURCES: readonly CmsResource[] = [
@@ -282,6 +290,8 @@ export const CMS_RESOURCES: readonly CmsResource[] = [
     { key: 'episodeNo', label: 'Tập số' },
   ]),
   storyResource('bosses', 'Boss', 'Mã boss', 'boss', []),
+  { kind: 'quiz', key: 'quiz', label: 'Quiz', readPermission: 'quizzes:read', writePermission: 'quizzes:write',
+    reviewPermission: 'quizzes:review', publishPermission: 'quizzes:publish' },
   { kind: 'media', key: 'media', label: 'Thư viện media', readPermission: 'media:read', writePermission: 'media:write' },
 ];
 

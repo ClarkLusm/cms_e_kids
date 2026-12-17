@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth';
 import { CmsEntityCrudScreen } from '../crud/CmsEntityCrudScreen';
 import { CMS_RESOURCES, type CmsResource } from './cmsResources';
 import { MediaScreen } from './MediaScreen';
+import { QuizDraftScreen } from './QuizDraftScreen';
 
 export interface CmsShellProps {
   apiClient?: CmsApiClient;
@@ -311,7 +312,19 @@ export function CmsShell({
             </nav>
 
             <section className="cms-card cms-workspace-content">
-              {activeResource.kind === 'media' ? (
+              {activeResource.kind === 'quiz' ? (
+                <QuizDraftScreen
+                  key={JSON.stringify([displayAdmin?.id, activeResource.key])}
+                  apiClient={resolvedApiClient}
+                  canRead={canUsePermission(activeResource.readPermission)}
+                  canWrite={canUsePermission(activeResource.writePermission)}
+                  canReview={canUsePermission(activeResource.reviewPermission)}
+                  canPublish={canUsePermission(activeResource.publishPermission)}
+                  canReadLessons={canUsePermission('lessons:read')}
+                  authenticated={Boolean(admin)}
+                  onDirtyChange={handleDirtyChange}
+                />
+              ) : activeResource.kind === 'media' ? (
                 <MediaScreen
                   key={JSON.stringify([displayAdmin?.id, activeResource.key])}
                   apiClient={resolvedApiClient}

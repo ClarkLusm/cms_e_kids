@@ -1,5 +1,8 @@
 import { normalizeApiBaseUrl } from '../config/env';
 import {
+  QUIZ_DRAFT_ENDPOINT, isImportPreview, isQuizDraft, isSafeCount, type QuizDraftApi,
+} from './quizDraftApi';
+import {
   AuthRequiredError,
   CmsApiError,
   ForbiddenEndpointError,
@@ -35,6 +38,7 @@ export interface CmsApiClient {
     endpoint: string,
     id: string,
   ): Promise<{ deleted: boolean; deletedAt?: number }>;
+  quizDrafts?: QuizDraftApi;
   uploadMedia?(file: File, altText?: string): Promise<CmsMediaRecord>;
   validate(
     endpoint: string,
@@ -347,7 +351,75 @@ export function createCmsApiClient(
     return { status: res.status, data };
   }
 
+  async function quizRequest(
+    method: 'GET' | 'POST' | 'PATCH',
+    path: string,
+    body?: Record<string, unknown>,
+    query?: Record<string, string | number>,
+  ) {
+    const endpoint = assertAllowedEndpoint(QUIZ_DRAFT_ENDPOINT + path);
+    return requestJson(method, endpoint, buildResourceUrl(baseUrl, endpoint, undefined, query), body,
+      method === 'GET' || path === '/import/preview');
+  }
+  const draftPath = (id: string) => {
+    // A draft ID is a single path segment. Dot segments (including encoded ones)
+    // cannot be allowed to change routing inside fetch.
+    if (!id || id === '.' || id === '..' || /[\\/%?#]/u.test(id)) {
+      throw createInvalidResponseError(0);
+    }
+    return `/${encodeURIComponent(id)}`;
+  };
+  const quizDrafts: QuizDraftApi = {
+    async list(page, limit, filter) {
+      const { data, status } = await quizRequest('GET', '', undefined, {
+        page, limit, ...(filter ? { status: filter } : {}),
+      });
+      if (!isPlainObject(data) || !Array.isArray(data.data) || !data.data.every(isQuizDraft) ||
+          data.data.length > limit || !isSafeCount(data.total) || data.total < data.data.length) {
+        throw createInvalidResponseError(status);
+      }
+      return { data: data.data, total: data.total };
+    },
+    async get(id) {
+      const { data, status } = await quizRequest('GET', draftPath(id));
+      if (!isQuizDraft(data) || data.id !== id) throw createInvalidResponseError(status);
+      return data;
+    },
+    async preview(source) {
+      const { data, status } = await quizRequest('POST', '/import/preview', { package: source });
+      if (!isImportPreview(data)) throw createInvalidResponseError(status);
+      return data;
+    },
+    async import(source, fingerprint, idempotencyKey) {
+      const { data, status } = await quizRequest('POST', '/import', { package: source, fingerprint, idempotencyKey });
+      if (!isPlainObject(data) || typeof data.batchId !== 'string' || !data.batchId ||
+          !isSafeCount(data.createdCount)) {
+        throw createInvalidResponseError(status);
+      }
+      return { batchId: data.batchId, createdCount: data.createdCount };
+    },
+    async edit(id, changes) {
+      const { data, status } = await quizRequest('PATCH', draftPath(id), { ...changes });
+      if (!isQuizDraft(data) || data.id !== id || data.revision <= changes.expectedRevision ||
+          data.status !== 'draft') {
+        throw createInvalidResponseError(status);
+      }
+      return data;
+    },
+    async transition(id, action, revision, note) {
+      const { data, status } = await quizRequest('POST', `${draftPath(id)}/${action}`,
+        { expectedRevision: revision, ...(note ? { note } : {}) });
+      const expected = { submit: 'in_review', return: 'draft', approve: 'approved', publish: 'published' };
+      if (!isQuizDraft(data) || data.id !== id || data.revision <= revision ||
+          data.status !== expected[action] || (action === 'publish' && !data.publishedQuizId)) {
+        throw createInvalidResponseError(status);
+      }
+      return data;
+    },
+  };
+
   return {
+    quizDrafts,
     async list<T extends Record<string, unknown>>(
       endpoint: string,
       query?: Record<string, string | number | boolean | undefined>,

@@ -202,6 +202,38 @@ npm run start:dev
 
 Không commit `.env`. API cần cho phép CMS gọi (CORS với `origin` cụ thể và `credentials: true`) từ địa chỉ của CMS.
 
+### Kiểm tra luồng nháp và duyệt Quiz
+
+- Chạy CMS với API thử nghiệm có module quiz draft, migration và phiên admin của
+  `api_e_kids`. Không dùng tài khoản phụ huynh hoặc mock bearer trên production.
+- Phân quyền tài khoản: `quizzes:read` (danh sách, chi tiết), `quizzes:write`
+  (kiểm tra tệp, nhập nháp, sửa, gửi duyệt), `quizzes:review` (duyệt, trả về kèm lý do),
+  `quizzes:publish` (xuất bản riêng). Cấp quyền đọc cùng các quyền xử lý cần thiết;
+  `lessons:read` thêm gợi ý mã bài học. Quyền và trạng thái vẫn cần được API kiểm tra.
+- Vào **Quiz**, chọn `quiz-bank.authoring.json` có `schema_version: e-kids.quiz-authoring.v1`,
+  bấm **Kiểm tra tệp** rồi **Nhập bản nháp**. Giới hạn 1.000 câu, 2 MiB. Kiểm tra
+  chỉ đọc; lỗi định dạng phải sửa trước khi nhập, thiếu bài học/URL có thể
+  bổ sung ở bản nháp. Mã bản nháp trùng sẽ không ghi đè; hãy mở câu đã nhập để
+  sửa. Tệp payload cũ của `quiz_api_payloads.py` dùng API tạo từng câu, không phải
+  gói nhập của CMS và không đi qua quy trình duyệt này.
+- Trước khi kiểm tra, có thể bật **Gắn hàng loạt URL và bài học** để chọn các tệp ánh
+  xạ đã điền. Tệp ảnh có `{"assets":[{"asset_id":"qa1000_single_choice_001","url":"https://…"}]}`
+  (hoặc `uploads` cùng cấu trúc); âm thanh có `{"audio":{"mã_audio":"https://…"}}`
+  (hoặc bản đồ mã → URL); bài học có `{"lessons":{"single_choice":"mã_bài_học"},"lesson_ids_by_draft":{"mã_câu":"mã_bài_học_khác"}}`.
+  ID theo câu ưu tiên hơn ID nhóm. Mục trống không gắn, mã ánh xạ trùng hoặc URL
+  không hợp lệ dừng trước khi gửi; mục ảnh chỉ dùng thiết kế không được gắn.
+  Không đổi file gốc, không tạo URL hoặc xác minh URL bằng yêu cầu mạng từ trình
+  duyệt. Các cờ kích hoạt trong tệp ánh xạ không được áp dụng.
+- Mở một câu, chọn mã bài học thật và thay các tham chiếu `$asset`/`$audio` trong
+  **Nội dung JSON** bằng URL HTTPS thật rồi **Lưu bản nháp**. **Gửi duyệt**, dùng
+  tài khoản có quyền duyệt để duyệt hoặc trả về; sau đó dùng quyền xuất bản
+  để xác nhận xuất bản một câu **mới**. Sửa sau khi duyệt đưa câu về nháp.
+- Chạy `pnpm test src/app/__tests__/quizDrafts.test.tsx` để kiểm thử giao diện
+  với phản hồi API giả lập. Test này không nhập dữ liệu thật, không kiểm chứng
+  triển khai production hoặc xác nhận app đã tải ảnh cloud/sync quiz. Mỗi dạng
+  quiz cần được xác minh renderer, âm thanh và đồng bộ trên ứng dụng trước khi
+  coi nội dung mới là đã dùng được trong game.
+
 ## 10. Quy tắc nội dung và dữ liệu (vì người dùng cuối là trẻ em)
 
 - Nội dung học bằng **tiếng Anh**, giải thích/giao diện bằng **tiếng Việt**.
