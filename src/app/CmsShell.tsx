@@ -2,11 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { createCmsApiClient, type CmsApiClient } from '../api/cmsApiClient';
 import { useAuth } from '../auth/useAuth';
 import { CmsEntityCrudScreen } from '../crud/CmsEntityCrudScreen';
-import { CMS_RESOURCES, type CmsResourceDefinition } from './cmsResources';
+import { CMS_RESOURCES, type CmsResource } from './cmsResources';
+import { MediaScreen } from './MediaScreen';
 
 export interface CmsShellProps {
   apiClient?: CmsApiClient;
-  resources?: readonly CmsResourceDefinition[];
+  resources?: readonly CmsResource[];
 }
 
 /**
@@ -310,25 +311,36 @@ export function CmsShell({
             </nav>
 
             <section className="cms-card cms-workspace-content">
-              <CmsEntityCrudScreen
-                key={JSON.stringify([displayAdmin?.id, activeResource.key])}
-                title={activeResource.label}
-                subtitle={activeResource.subtitle}
-                endpoint={activeResource.endpoint}
-                apiClient={resolvedApiClient}
-                columns={activeResource.columns}
-                fields={activeResource.fields}
-                searchFields={activeResource.searchFields}
-                hideConfig={activeResource.hideConfig}
-                jsonIdSync={activeResource.jsonIdSync}
-                saveRestoresHidden={activeResource.saveRestoresHidden}
-                validateEndpoint={activeResource.validateEndpoint}
-                renderFormExtras={activeResource.renderFormExtras}
-                getRecordLabel={activeResource.getRecordLabel}
-                canWrite={canUsePermission(activeResource.writePermission)}
-                canHide={canUsePermission(activeResource.hidePermission)}
-                onDirtyChange={handleDirtyChange}
-              />
+              {activeResource.kind === 'media' ? (
+                <MediaScreen
+                  key={JSON.stringify([displayAdmin?.id, activeResource.key])}
+                  apiClient={resolvedApiClient}
+                  canRead={canUsePermission(activeResource.readPermission)}
+                  canUpload={canUsePermission(activeResource.writePermission)}
+                  authenticated={Boolean(admin)}
+                  onDirtyChange={handleDirtyChange}
+                />
+              ) : (
+                <CmsEntityCrudScreen
+                  key={JSON.stringify([displayAdmin?.id, activeResource.key])}
+                  title={activeResource.label}
+                  subtitle={activeResource.subtitle}
+                  endpoint={activeResource.endpoint}
+                  apiClient={resolvedApiClient}
+                  columns={activeResource.columns}
+                  fields={activeResource.fields}
+                  searchFields={activeResource.searchFields}
+                  hideConfig={activeResource.hideConfig}
+                  jsonIdSync={activeResource.jsonIdSync}
+                  saveRestoresHidden={activeResource.saveRestoresHidden}
+                  validateEndpoint={activeResource.validateEndpoint}
+                  renderFormExtras={activeResource.renderFormExtras}
+                  getRecordLabel={activeResource.getRecordLabel}
+                  canWrite={canUsePermission(activeResource.writePermission)}
+                  canHide={canUsePermission(activeResource.hidePermission)}
+                  onDirtyChange={handleDirtyChange}
+                />
+              )}
             </section>
           </div>
         )}

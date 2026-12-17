@@ -1,6 +1,6 @@
 import type { CmsApiClient } from './api/cmsApiClient';
 import { CmsShell } from './app/CmsShell';
-import type { CmsResourceDefinition } from './app/cmsResources';
+import type { CmsResource } from './app/cmsResources';
 import { AdminLoginScreen } from './auth/AdminLoginScreen';
 import { AuthProvider } from './auth/AuthContext';
 import type { AdminAuthClient } from './auth/adminAuthClient';
@@ -10,12 +10,12 @@ export interface AppProps {
   authClient?: AdminAuthClient;
   apiClient?: CmsApiClient;
   apiBaseUrl?: string;
-  resources?: readonly CmsResourceDefinition[];
+  resources?: readonly CmsResource[];
 }
 
 interface AppGateProps {
   apiClient?: CmsApiClient;
-  resources?: readonly CmsResourceDefinition[];
+  resources?: readonly CmsResource[];
 }
 
 function AppGate({ apiClient, resources }: AppGateProps) {

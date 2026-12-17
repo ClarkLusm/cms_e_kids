@@ -8,6 +8,14 @@ import {
   type ValidationReport,
 } from './apiErrors';
 
+export type CmsMediaRecord = Record<string, unknown> & { id: string; type: string; url: string };
+
+export function isCmsMediaRecord(value: unknown): value is CmsMediaRecord {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return [row.id, row.type, row.url].every((field) => typeof field === 'string' && field.trim() !== '');
+}
+
 export interface CmsApiClient {
   list<T extends Record<string, unknown>>(
     endpoint: string,
@@ -27,6 +35,7 @@ export interface CmsApiClient {
     endpoint: string,
     id: string,
   ): Promise<{ deleted: boolean; deletedAt?: number }>;
+  uploadMedia?(file: File, altText?: string): Promise<CmsMediaRecord>;
   validate(
     endpoint: string,
     payload: Record<string, unknown>,
@@ -274,8 +283,10 @@ export function createCmsApiClient(
     method: string,
     normalizedEndpoint: string,
     url: string,
-    payload?: Record<string, unknown>,
+    payload?: Record<string, unknown> | FormData,
+    retryAfterRefresh = true,
   ): Promise<{ status: number; data: unknown }> {
+    const multipart = typeof FormData !== 'undefined' && payload instanceof FormData;
     const needsAuth = requiresAuthorization(method, normalizedEndpoint);
     const rawToken = options.getAccessToken();
     const token = rawToken ? rawToken.trim() : '';
@@ -290,7 +301,7 @@ export function createCmsApiClient(
       const headers: Record<string, string> = {
         Accept: 'application/json',
       };
-      if (payload !== undefined) {
+      if (payload !== undefined && !multipart) {
         headers['Content-Type'] = 'application/json';
       }
       if (authToken) {
@@ -309,7 +320,7 @@ export function createCmsApiClient(
           method,
           credentials,
           headers: buildHeaders(authToken),
-          body: payload !== undefined ? JSON.stringify(payload) : undefined,
+          body: multipart ? payload : payload !== undefined ? JSON.stringify(payload) : undefined,
         });
       } catch (error) {
         throw parseApiError(0, error);
@@ -322,7 +333,7 @@ export function createCmsApiClient(
       const nextToken = await options.onUnauthorized();
       const trimmedNext = nextToken ? nextToken.trim() : '';
 
-      if (trimmedNext) {
+      if (trimmedNext && retryAfterRefresh) {
         res = await executeFetch(trimmedNext);
       }
     }
@@ -441,6 +452,22 @@ export function createCmsApiClient(
       const deletedAt =
         typeof data.deletedAt === 'number' ? data.deletedAt : undefined;
       return deletedAt !== undefined ? { deleted, deletedAt } : { deleted };
+    },
+
+    async uploadMedia(file: File, altText?: string): Promise<CmsMediaRecord> {
+      const body = new FormData();
+      body.append('file', file);
+      const alt = altText?.trim();
+      if (alt) body.append('altText', alt);
+      const endpoint = '/media/upload';
+      const { status, data } = await requestJson(
+        'POST', endpoint, buildResourceUrl(baseUrl, endpoint), body, false,
+      );
+      const expectedType = file.type.split('/', 1)[0];
+      if (!isCmsMediaRecord(data) || data.type !== expectedType) {
+        throw createInvalidResponseError(status);
+      }
+      return data;
     },
 
     async validate(
